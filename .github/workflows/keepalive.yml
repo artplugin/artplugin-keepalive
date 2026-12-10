@@ -2,8 +2,9 @@ name: Supabase Keep-Alive
 
 on:
   schedule:
-    # Every ~5 days (days 1, 6, 11, 16, 21, 26, 31) at 03:17 UTC.
-    - cron: '17 3 */5 * *'
+    # Fires daily; the job-level date gate below lets the actual ping run
+    # only once every 5 days (true rolling interval, month-boundary safe).
+    - cron: '17 3 * * *'
   workflow_dispatch:
 
 jobs:
@@ -15,6 +16,15 @@ jobs:
           SUPABASE_URL: https://zgoluuhzsagoqtxtxtzv.supabase.co
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
+          # True rolling 5-day gate for scheduled runs; manual runs always ping.
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            day=$(( $(date -u +%s) / 86400 ))
+            if [ $(( day % 5 )) -ne 0 ]; then
+              echo "Scheduled run skipped by 5-day gate (epoch day $day, mod $(( day % 5 )))."
+              exit 0
+            fi
+            echo "5-day gate passed (epoch day $day)."
+          fi
           code=$(curl -s -o /tmp/resp.json -w "%{http_code}" --max-time 30 -H "apikey: $SUPABASE_ANON_KEY" -H "Authorization: Bearer $SUPABASE_ANON_KEY" "$SUPABASE_URL/rest/v1/site_settings?select=id&limit=1")
           echo "HTTP status: $code"
           echo "Response: $(cat /tmp/resp.json)"
