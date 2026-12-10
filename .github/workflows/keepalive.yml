@@ -1,0 +1,25 @@
+name: Supabase Keep-Alive
+
+on:
+  schedule:
+    # Every ~5 days (days 1, 6, 11, 16, 21, 26, 31) at 03:17 UTC.
+    - cron: '17 3 */5 * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase REST API
+        env:
+          SUPABASE_URL: https://zgoluuhzsagoqtxtxtzv.supabase.co
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          code=$(curl -s -o /tmp/resp.json -w "%{http_code}" --max-time 30 -H "apikey: $SUPABASE_ANON_KEY" -H "Authorization: Bearer $SUPABASE_ANON_KEY" "$SUPABASE_URL/rest/v1/site_settings?select=id&limit=1")
+          echo "HTTP status: $code"
+          echo "Response: $(cat /tmp/resp.json)"
+          if [ "$code" != "200" ]; then
+            echo "Keep-alive ping failed with HTTP $code"
+            exit 1
+          fi
+          echo "Keep-alive ping OK"
